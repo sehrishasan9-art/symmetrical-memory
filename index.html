@@ -112,7 +112,7 @@ body:has(#login:not(.hide)){background:#e0182d}
 .wh{display:flex;justify-content:space-between;margin-bottom:6px}.wh span{color:var(--mut)}
 .wl{max-height:55vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:0 6px}
 
-#installApp{display:none;margin:2px auto 0;background:#0f7a4d;color:#fff;border-color:#0f7a4d;font-weight:700}
+#installApp{display:inline-block;margin:2px auto 0;background:#0f7a4d;color:#fff;border-color:#0f7a4d;font-weight:700}
 #installApp.show{display:inline-block}
 
 /* Four leadership portraits */
@@ -919,10 +919,21 @@ draw();
   var deferredPrompt=null, installBtn=document.getElementById('installApp');
   window.addEventListener('beforeinstallprompt', function(e){e.preventDefault();deferredPrompt=e;if(installBtn)installBtn.classList.add('show');});
   if(installBtn){installBtn.addEventListener('click',async function(){
-    if(!deferredPrompt){alert('ব্রাউজারের মেনু থেকে “Install app” বা “Add to Home screen” নির্বাচন করুন।');return;}
-    deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; installBtn.classList.remove('show');
+    if(!deferredPrompt){
+      var ua=navigator.userAgent||'';
+      if(/iPhone|iPad|iPod/i.test(ua)){
+        alert('iPhone/iPad-এ Safari দিয়ে এই পেইজ খুলুন। নিচের Share (শেয়ার) বাটনে চাপ দিয়ে “Add to Home Screen” নির্বাচন করুন।');
+      }else{
+        alert('Chrome-এর ডান পাশের তিন ডট (⋮) মেনু খুলুন। “Install app” অথবা “Save and share” → “Install page as app” নির্বাচন করুন।');
+      }
+      return;
+    }
+    var promptEvent=deferredPrompt;
+    deferredPrompt=null;
+    await promptEvent.prompt();
+    await promptEvent.userChoice;
   });}
-  window.addEventListener('appinstalled',function(){if(installBtn)installBtn.classList.remove('show');});
+  window.addEventListener('appinstalled',function(){deferredPrompt=null;});
 })();
 </script>
 
