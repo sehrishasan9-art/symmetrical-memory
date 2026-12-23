@@ -446,7 +446,7 @@ window.addEventListener("resize",fit);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 function sy(t){var e=$("sy");if(e)e.textContent=t}
 var remote={},syncT=null,syncing=false,again=false;
-var loaded=false,pkey="";
+var loaded=false,pkey="",activeUserId="";
 function diff(){var d={ins:[],del:[],t:[],f:[]},cur={};
 S.items.forEach(function(i){cur[i.id]=1;if(!(i.id in remote))d.ins.push(i);else if(remote[i.id]!==!!i.sent)(i.sent?d.t:d.f).push(i.id)});
 Object.keys(remote).forEach(function(id){if(!cur[id])d.del.push(id)});return d}
@@ -483,7 +483,7 @@ $("vp").classList.toggle("ro",!admin)}
 async function loadItems(){
 var all=[],from=0;
 for(;;){
-var r=await sb.from("contacts").select("id,name,phone,ward,sent").order("name").order("id").range(from,from+999);
+var r=await sb.from("contacts").select("id,name,phone,ward,sent").eq("user_id",activeUserId).order("name").order("id").range(from,from+999);
 if(r.error)throw r.error;
 all=all.concat(r.data);
 if(r.data.length<1000)break;
@@ -504,12 +504,12 @@ S.items.forEach(function(i){cur[i.id]=1;if(!(i.id in remote))ins.push(i);else if
 Object.keys(remote).forEach(function(id){if(!cur[id])del.push(id)});
 if(ins.length||updT.length||updF.length||del.length){
 sy("ক্লাউডে সংরক্ষণ হচ্ছে...");
-for(a=0;a<del.length;a+=100){var ch=del.slice(a,a+100);r=await sb.from("contacts").delete().in("id",ch);if(r.error)throw r.error;ch.forEach(function(id){delete remote[id]})}
-for(a=0;a<updT.length;a+=100){var c1=updT.slice(a,a+100);r=await sb.from("contacts").update({sent:true}).in("id",c1);if(r.error)throw r.error;c1.forEach(function(id){remote[id]=true})}
-for(a=0;a<updF.length;a+=100){var c2=updF.slice(a,a+100);r=await sb.from("contacts").update({sent:false}).in("id",c2);if(r.error)throw r.error;c2.forEach(function(id){remote[id]=false})}
+for(a=0;a<del.length;a+=100){var ch=del.slice(a,a+100);r=await sb.from("contacts").delete().eq("user_id",activeUserId).in("id",ch);if(r.error)throw r.error;ch.forEach(function(id){delete remote[id]})}
+for(a=0;a<updT.length;a+=100){var c1=updT.slice(a,a+100);r=await sb.from("contacts").update({sent:true}).eq("user_id",activeUserId).in("id",c1);if(r.error)throw r.error;c1.forEach(function(id){remote[id]=true})}
+for(a=0;a<updF.length;a+=100){var c2=updF.slice(a,a+100);r=await sb.from("contacts").update({sent:false}).eq("user_id",activeUserId).in("id",c2);if(r.error)throw r.error;c2.forEach(function(id){remote[id]=false})}
 for(a=0;a<ins.length;a+=500){
-var rows=ins.slice(a,a+500).map(function(i){return{id:i.id,name:i.name,phone:i.phone,ward:i.area,sent:!!i.sent}});
-r=await sb.from("contacts").upsert(rows,{onConflict:"phone,ward",ignoreDuplicates:true});if(r.error)throw r.error;rows.forEach(function(x){remote[x.id]=x.sent})}
+var rows=ins.slice(a,a+500).map(function(i){return{id:i.id,user_id:activeUserId,name:i.name,phone:i.phone,ward:i.area,sent:!!i.sent}});
+r=await sb.from("contacts").upsert(rows,{onConflict:"user_id,phone,ward",ignoreDuplicates:true});if(r.error)throw r.error;rows.forEach(function(x){remote[x.id]=x.sent})}
 if(ins.length){await loadItems();draw()}
 sy("ক্লাউডে সংরক্ষিত ✓")}
 }catch(e){sy("ক্লাউডে সংরক্ষণ হয়নি: "+((e&&e.message)||e))}
@@ -531,7 +531,7 @@ async function boot(){
  var pr=await sb.from("app_users").select("role,status,phone").eq("id",ur.data.user.id).maybeSingle();
  if(pr.error||!pr.data){$("le").textContent="অ্যাকাউন্টের অনুমতি পাওয়া যায়নি। ডেটাবেস সেটআপ যাচাই করুন।";await sb.auth.signOut();return}
  if(pr.data.status!=="approved"){$("le").textContent="আপনার নিবন্ধন এখনো অনুমোদিত হয়নি। অনুমোদনের পর আবার লগইন করুন।";await sb.auth.signOut();return}
- currentRole=pr.data.role;pkey="pending_"+ur.data.user.id;
+ currentRole=pr.data.role;activeUserId=ur.data.user.id;pkey="pending_"+ur.data.user.id;
  var admin=currentRole==="admin";
  $("adminPanel").classList.toggle("hide",!admin);lockShared(admin);$("clear").classList.toggle("hide",!admin);
  if(admin)refreshPending();
